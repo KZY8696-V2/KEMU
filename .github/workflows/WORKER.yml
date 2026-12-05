@@ -1,4 +1,4 @@
-name: Build Kemu (VTech Socrates) Libretro Core
+name: Build Kemu (VTech Socrates) All Platforms
 
 on:
   push:
@@ -7,23 +7,53 @@ on:
 
 jobs:
   build:
-    name: Build for ${{ matrix.name }}
+    name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
+          # --- LİNUX ---
           - name: Linux (x86_64)
             os: ubuntu-latest
-            target_os: linux
+            target: linux
+            arch: x86_64
             ext: so
+          - name: Linux (ARM64)
+            os: ubuntu-latest
+            target: linux_cross
+            arch: arm64
+            ext: so
+          - name: Linux (ARMhf - 32bit)
+            os: ubuntu-latest
+            target: linux_cross
+            arch: armhf
+            ext: so
+
+          # --- WİNDOWS ---
           - name: Windows (x86_64)
             os: windows-latest
-            target_os: windows
+            target: windows
+            arch: x86_64
             ext: dll
+
+          # --- MACOS ---
+          - name: macOS (Universal / Apple Silicon & Intel)
+            os: macos-latest
+            target: macos
+            arch: universal
+            ext: dylib
+
+          # --- ANDROID ---
           - name: Android (ARM64)
             os: ubuntu-latest
-            target_os: android
+            target: android
+            arch: arm64
+            ext: so
+          - name: Android (ARMv7 / 32bit)
+            os: ubuntu-latest
+            target: android
+            arch: armv7
             ext: so
 
     steps:
@@ -31,39 +61,68 @@ jobs:
       uses: actions/checkout@v4
       with:
         repository: mamedev/mame
-        depth: 1
+        fetch-depth: 1
 
-    - name: Install Linux Build Dependencies
-      if: matrix.target_os == 'linux'
+    # --- BAĞIMLILIK KURULUMLARI ---
+    - name: Install Linux Dependencies
+      if: matrix.target == 'linux' || matrix.target == 'linux_cross'
       run: |
         sudo apt-get update
         sudo apt-get install -y build-essential python3 git zlib1g-dev libsdl2-dev libsdl2-ttf-dev
+        if [ "${{ matrix.arch }}" = "arm64" ]; then
+          sudo apt-get install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
+        elif [ "${{ matrix.arch }}" = "armhf" ]; then
+          sudo apt-get install -y gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf
+        fi
 
-    - name: Install Windows Build Dependencies
-      if: matrix.target_os == 'windows'
+    - name: Install Windows Dependencies
+      if: matrix.target == 'windows'
       run: |
         choco install make python3 -y
 
-    - name: Setup Android NDK (Built-in SDK Manager)
-      if: matrix.target_os == 'android'
+    - name: Setup Android NDK
+      if: matrix.target == 'android'
       run: |
-        echo "Installing Android NDK via sdkmanager..."
-        echo "y" | sudo ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.1090912"
-        ANDROID_NDK_HOME="${ANDROID_SDK_ROOT}/ndk/26.1.1090912"
+        ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$(ls -1 $ANDROID_HOME/ndk)
         echo "ANDROID_NDK_HOME=${ANDROID_NDK_HOME}" >> $GITHUB_ENV
-        echo "${ANDROID_NDK_HOME}" >> $GITHUB_PATH
 
-    - name: Compile Kemu Core (Linux / Windows)
-      if: matrix.target_os != 'android'
+    # --- DERLEME ADIMLARI ---
+    - name: Compile (Linux Native x86_64)
+      if: matrix.target == 'linux'
       run: |
         make -j$(nproc) SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro
 
-    - name: Compile Kemu Core (Android)
-      if: matrix.target_os == 'android'
+    - name: Compile (Linux Cross-Compile ARM)
+      if: matrix.target == 'linux_cross' && matrix.arch == 'arm64'
+      run: |
+        make -j$(nproc) SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro OVERRIDE_CC=aarch64-linux-gnu-gcc OVERRIDE_CXX=aarch64-linux-gnu-g++ FORCE_PORTABLE=1
+    - name: Compile (Linux Cross-Compile ARMhf)
+      if: matrix.target == 'linux_cross' && matrix.arch == 'armhf'
+      run: |
+        make -j$(nproc) SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro OVERRIDE_CC=arm-linux-gnueabihf-gcc OVERRIDE_CXX=arm-linux-gnueabihf-g++ FORCE_PORTABLE=1
+
+    - name: Compile (Windows x86_64)
+      if: matrix.target == 'windows'
+      run: |
+        make -j%NUMBER_OF_PROCESSORS% SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro
+
+    - name: Compile (macOS)
+      if: matrix.target == 'macos'
+      run: |
+        make -j$(sysctl -n hw.ncpu) SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro
+
+    - name: Compile (Android ARM64)
+      if: matrix.target == 'android' && matrix.arch == 'arm64'
       run: |
         make -j$(nproc) SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro ARCH=arm64 ANDROID_NDK_ROOT=$ANDROID_NDK_HOME
 
-    - name: Rename and Prepare Output File
+    - name: Compile (Android ARMv7)
+      if: matrix.target == 'android' && matrix.arch == 'armv7'
+      run: |
+        make -j$(nproc) SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro ARCH=armv7 ANDROID_NDK_ROOT=$ANDROID_NDK_HOME
+
+    # --- DOSYA HAZIRLIĞI VE YÜKLEME ---
+    - name: Rename Output File
       run: |
         find . -maxdepth 1 -name "kemu_libretro.*" -exec cp {} kemu_libretro.${{ matrix.ext }} \; || true
         find . -maxdepth 1 -name "kemu_socrates*.*" -exec cp {} kemu_libretro.${{ matrix.ext }} \; || true
@@ -71,5 +130,5 @@ jobs:
     - name: Upload Artifacts
       uses: actions/upload-artifact@v4
       with:
-        name: kemu-core-${{ matrix.target_os }}
+        name: kemu-${{ matrix.target }}-${{ matrix.arch }}
         path: kemu_libretro.${{ matrix.ext }}
