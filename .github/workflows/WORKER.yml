@@ -91,44 +91,45 @@ jobs:
     - name: Compile (Linux Native x86_64)
       if: matrix.target == 'linux'
       run: |
-        make -j$(nproc) SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro
+        make -j$(nproc) SUBTARGET=socrates RETRO=1 OSD=retro
 
     - name: Compile (Linux Cross-Compile ARM)
       if: matrix.target == 'linux_cross' && matrix.arch == 'arm64'
       run: |
-        make -j$(nproc) SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro OVERRIDE_CC=aarch64-linux-gnu-gcc OVERRIDE_CXX=aarch64-linux-gnu-g++ FORCE_PORTABLE=1
+        make -j$(nproc) SUBTARGET=socrates RETRO=1 OSD=retro OVERRIDE_CC=aarch64-linux-gnu-gcc OVERRIDE_CXX=aarch64-linux-gnu-g++ FORCE_PORTABLE=1
     - name: Compile (Linux Cross-Compile ARMhf)
       if: matrix.target == 'linux_cross' && matrix.arch == 'armhf'
       run: |
-        make -j$(nproc) SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro OVERRIDE_CC=arm-linux-gnueabihf-gcc OVERRIDE_CXX=arm-linux-gnueabihf-g++ FORCE_PORTABLE=1
+        make -j$(nproc) SUBTARGET=socrates RETRO=1 OSD=retro OVERRIDE_CC=arm-linux-gnueabihf-gcc OVERRIDE_CXX=arm-linux-gnueabihf-g++ FORCE_PORTABLE=1
 
     - name: Compile (Windows x86_64)
       if: matrix.target == 'windows'
       run: |
-        make -j%NUMBER_OF_PROCESSORS% SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro
+        make -j%NUMBER_OF_PROCESSORS% SUBTARGET=socrates RETRO=1 OSD=retro
 
     - name: Compile (macOS)
       if: matrix.target == 'macos'
       run: |
-        make -j$(sysctl -n hw.ncpu) SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro
+        make -j$(sysctl -n hw.ncpu) SUBTARGET=socrates RETRO=1 OSD=retro
 
     - name: Compile (Android ARM64)
       if: matrix.target == 'android' && matrix.arch == 'arm64'
       run: |
         NDK_BIN=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin
-        make -j$(nproc) SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro OVERRIDE_CC=$NDK_BIN/aarch64-linux-android24-clang OVERRIDE_CXX=$NDK_BIN/aarch64-linux-android24-clang++ FORCE_PORTABLE=1
+        make -j$(nproc) SUBTARGET=socrates RETRO=1 OSD=retro OVERRIDE_CC=$NDK_BIN/aarch64-linux-android24-clang OVERRIDE_CXX=$NDK_BIN/aarch64-linux-android24-clang++ FORCE_PORTABLE=1
 
     - name: Compile (Android ARMv7)
       if: matrix.target == 'android' && matrix.arch == 'armv7'
       run: |
         NDK_BIN=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin
-        make -j$(nproc) SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro OVERRIDE_CC=$NDK_BIN/armv7a-linux-androideabi24-clang OVERRIDE_CXX=$NDK_BIN/armv7a-linux-androideabi24-clang++ FORCE_PORTABLE=1
+        make -j$(nproc) SUBTARGET=socrates RETRO=1 OSD=retro OVERRIDE_CC=$NDK_BIN/armv7a-linux-androideabi24-clang OVERRIDE_CXX=$NDK_BIN/armv7a-linux-androideabi24-clang++ FORCE_PORTABLE=1
 
     # --- DOSYA HAZIRLIĞI VE YÜKLEME ---
     - name: Rename Output File
       run: |
-        find . -maxdepth 1 -name "kemu_libretro.*" -exec cp {} kemu_libretro.${{ matrix.ext }} \; || true
-        find . -maxdepth 1 -name "kemu_socrates*.*" -exec cp {} kemu_libretro.${{ matrix.ext }} \; || true
+        # MAME'in ürettiği libretro çıktılarını bulup istediğimiz 'kemu' adına çeviriyoruz
+        find . -maxdepth 1 -name "*_libretro.*" -exec sh -c 'for f; do cp "$f" "kemu_libretro.${{ matrix.ext }}"; done' _ {} + || true
+        find . -maxdepth 1 -name "mame_socrates*.*" -exec sh -c 'for f; do cp "$f" "kemu_libretro.${{ matrix.ext }}"; done' _ {} + || true
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v4
