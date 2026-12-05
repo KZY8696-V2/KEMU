@@ -44,12 +44,14 @@ jobs:
       run: |
         choco install make python3 -y
 
-    - name: Setup Android NDK (for Android Build)
+    - name: Setup Android NDK (Built-in SDK Manager)
       if: matrix.target_os == 'android'
-      uses: nttld/setup-ndk@v3
-      with:
-        ndk-version: r26b
-        add-to-path: true
+      run: |
+        echo "Installing Android NDK via sdkmanager..."
+        echo "y" | sudo ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.1090912"
+        ANDROID_NDK_HOME="${ANDROID_SDK_ROOT}/ndk/26.1.1090912"
+        echo "ANDROID_NDK_HOME=${ANDROID_NDK_HOME}" >> $GITHUB_ENV
+        echo "${ANDROID_NDK_HOME}" >> $GITHUB_PATH
 
     - name: Compile Kemu Core (Linux / Windows)
       if: matrix.target_os != 'android'
