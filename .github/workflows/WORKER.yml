@@ -83,8 +83,11 @@ jobs:
     - name: Setup Android NDK
       if: matrix.target == 'android'
       run: |
-        ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$(ls -1 $ANDROID_HOME/ndk)
-        echo "ANDROID_NDK_HOME=${ANDROID_NDK_HOME}" >> $GITHUB_ENV
+        echo "Setting up Android NDK path..."
+        # GitHub runner üzerindeki varsayılan NDK yolunu doğrudan sabitliyoruz
+        NDK_PATH=$(find $ANDROID_HOME/ndk -maxdepth 1 -mindepth 1 | head -n 1)
+        echo "ANDROID_NDK_HOME=$NDK_PATH" >> $GITHUB_ENV
+        echo "Using NDK at: $NDK_PATH"
 
     # --- DERLEME ADIMLARI ---
     - name: Compile (Linux Native x86_64)
