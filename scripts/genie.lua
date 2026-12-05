@@ -1,5 +1,5 @@
--- license:BSD-3-Clause
--- copyright-holders:MAMEdev Team
+// -- license:BSD-3-Clause
+// -- copyright-holders:MAMEdev Team
 STANDALONE = false
 
 -- Big project specific
