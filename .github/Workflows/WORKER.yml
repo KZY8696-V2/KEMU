@@ -7,8 +7,8 @@ on:
 
 jobs:
   build:
-    name: Build for ${{ matrix.platform.name }}
-    runs-on: ${{ matrix.platform.os }}
+    name: Build for ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -34,42 +34,40 @@ jobs:
         depth: 1
 
     - name: Install Linux Build Dependencies
-      if: matrix.platform.target_os == 'linux'
+      if: matrix.target_os == 'linux'
       run: |
         sudo apt-get update
         sudo apt-get install -y build-essential python3 git zlib1g-dev libsdl2-dev libsdl2-ttf-dev
 
     - name: Install Windows Build Dependencies
-      if: matrix.platform.target_os == 'windows'
+      if: matrix.target_os == 'windows'
       run: |
         choco install make python3 -y
 
     - name: Setup Android NDK (for Android Build)
-      if: matrix.platform.target_os == 'android'
+      if: matrix.target_os == 'android'
       uses: nttld/setup-ndk@v3
       with:
         ndk-version: r26b
         add-to-path: true
 
     - name: Compile Kemu Core (Linux / Windows)
-      if: matrix.platform.target_os != 'android'
+      if: matrix.target_os != 'android'
       run: |
         make -j$(nproc) SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro
 
     - name: Compile Kemu Core (Android)
-      if: matrix.platform.target_os == 'android'
+      if: matrix.target_os == 'android'
       run: |
         make -j$(nproc) SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro ARCH=arm64 ANDROID_NDK_ROOT=$ANDROID_NDK_HOME
 
     - name: Rename and Prepare Output File
       run: |
-        # Derlenen çıktıyı bulup 'kemu_libretro.[ext]' olarak yeniden adlandırıyoruz
-        find . -maxdepth 1 -name "kemu_libretro.*" -exec cp {} kemu_libretro.${{ matrix.platform.ext }} \; || true
-        # Alternatif olası MAME çıktı adlandırmalarını yakala
-        find . -maxdepth 1 -name "kemu_socrates*.*" -exec cp {} kemu_libretro.${{ matrix.platform.ext }} \; || true
+        find . -maxdepth 1 -name "kemu_libretro.*" -exec cp {} kemu_libretro.${{ matrix.ext }} \; || true
+        find . -maxdepth 1 -name "kemu_socrates*.*" -exec cp {} kemu_libretro.${{ matrix.ext }} \; || true
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v4
       with:
-        name: kemu-core-${{ matrix.platform.target_os }}
-        path: kemu_libretro.${{ matrix.platform.ext }}
+        name: kemu-core-${{ matrix.target_os }}
+        path: kemu_libretro.${{ matrix.ext }}
