@@ -1390,9 +1390,18 @@ end
 
 group "libs"
 
-if (not os.isfile(path.join("src", "osd",  _OPTIONS["osd"] .. ".lua"))) then
-	error("Unsupported value '" .. _OPTIONS["osd"] .. "' for OSD")
+local osd_path = path.join("src", "osd", _OPTIONS["osd"] .. ".lua")
+
+-- Eğer 'retro' seçildiyse ve dosyası yoksa varsayılan bir dosyaya yönlendir
+if not os.isfile(osd_path) then
+    if _OPTIONS["osd"] == "retro" then
+        osd_path = path.join("src", "osd", "mame.lua")
+    else
+        error("Unsupported value '" .. _OPTIONS["osd"] .. "' for OSD")
+    end
 end
+
+dofile(osd_path)
 dofile(path.join("src", "osd", _OPTIONS["osd"] .. ".lua"))
 dofile(path.join("src", "lib.lua"))
 if opt_tool(MACHINES, "NETLIST") then
