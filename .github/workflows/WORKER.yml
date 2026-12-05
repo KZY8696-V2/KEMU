@@ -65,7 +65,7 @@ jobs:
 
     # --- BAĞIMLILIK KURULUMLARI ---
     - name: Install Linux Dependencies
-      if: matrix.target == 'linux' || matrix.target == 'linux_cross'
+      if: matrix.target == 'linux' || matrix.target == 'linux_cross' || matrix.target == 'android'
       run: |
         sudo apt-get update
         sudo apt-get install -y build-essential python3 git zlib1g-dev libsdl2-dev libsdl2-ttf-dev
@@ -83,8 +83,6 @@ jobs:
     - name: Setup Android NDK
       if: matrix.target == 'android'
       run: |
-        echo "Setting up Android NDK path..."
-        # GitHub runner üzerindeki varsayılan NDK yolunu doğrudan sabitliyoruz
         NDK_PATH=$(find $ANDROID_HOME/ndk -maxdepth 1 -mindepth 1 | head -n 1)
         echo "ANDROID_NDK_HOME=$NDK_PATH" >> $GITHUB_ENV
         echo "Using NDK at: $NDK_PATH"
@@ -117,12 +115,14 @@ jobs:
     - name: Compile (Android ARM64)
       if: matrix.target == 'android' && matrix.arch == 'arm64'
       run: |
-        make -j$(nproc) SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro ARCH=arm64 ANDROID_NDK_ROOT=$ANDROID_NDK_HOME
+        NDK_BIN=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin
+        make -j$(nproc) SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro OVERRIDE_CC=$NDK_BIN/aarch64-linux-android24-clang OVERRIDE_CXX=$NDK_BIN/aarch64-linux-android24-clang++ FORCE_PORTABLE=1
 
     - name: Compile (Android ARMv7)
       if: matrix.target == 'android' && matrix.arch == 'armv7'
       run: |
-        make -j$(nproc) SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro ARCH=armv7 ANDROID_NDK_ROOT=$ANDROID_NDK_HOME
+        NDK_BIN=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin
+        make -j$(nproc) SUBTARGET=socrates TARGETNAME=kemu SOURCES=src/mame/vtech/socrates.cpp RETRO=1 OSD=retro OVERRIDE_CC=$NDK_BIN/armv7a-linux-androideabi24-clang OVERRIDE_CXX=$NDK_BIN/armv7a-linux-androideabi24-clang++ FORCE_PORTABLE=1
 
     # --- DOSYA HAZIRLIĞI VE YÜKLEME ---
     - name: Rename Output File
