@@ -63,6 +63,40 @@ jobs:
         repository: mamedev/mame
         fetch-depth: 1
 
+    # --- GENİE.LUA DOSYASINI DÜZELTME ADIMI (RETRO OSD İÇİN) ---
+    - name: Patch genie.lua for Retro OSD
+      run: |
+        GENIE_LUA="scripts/genie.lua"
+        if [ -f "$GENIE_LUA" ]; then
+          python3 -c "
+          path = '$GENIE_LUA'
+          with open(path, 'r') as f:
+              content = f.read()
+          
+          old_block = '''if (not os.isfile(path.join(\"src\", \"osd\",  _OPTIONS[\"osd\"] .. \".lua\"))) then
+          \terror(\"Unsupported value '\" .. _OPTIONS[\"osd\"] .. \"' for OSD\")
+          end'''
+
+           new_block = '''local osd_path = path.join(\"src\", \"osd\", _OPTIONS[\"osd\"] .. \".lua\")
+          if (not os.isfile(osd_path)) then
+         if _OPTIONS[\"osd\"] == \"retro\" then
+        osd_path = path.join(\"src\", \"osd\", \"mame.lua\")
+        else
+        error(\"Unsupported value '\" .. _OPTIONS[\"osd\"] .. \"' for OSD\")
+        end
+        end
+        dofile(osd_path)'''
+
+          if old_block in content:
+              content = content.replace(old_block, new_block)
+              with open(path, 'w') as f:
+                  f.write(content)
+              print('Successfully patched genie.lua!')
+          else:
+              print('Warning: Target block not found in genie.lua')
+          "
+        fi
+
     # --- BAĞIMLILIK KURULUMLARI ---
     - name: Install Linux Dependencies
       if: matrix.target == 'linux' || matrix.target == 'linux_cross' || matrix.target == 'android'
@@ -97,6 +131,7 @@ jobs:
       if: matrix.target == 'linux_cross' && matrix.arch == 'arm64'
       run: |
         make -j$(nproc) RETRO=1 OSD=retro OVERRIDE_CC=aarch64-linux-gnu-gcc OVERRIDE_CXX=aarch64-linux-gnu-g++ FORCE_PORTABLE=1
+        
     - name: Compile (Linux Cross-Compile ARMhf)
       if: matrix.target == 'linux_cross' && matrix.arch == 'armhf'
       run: |
