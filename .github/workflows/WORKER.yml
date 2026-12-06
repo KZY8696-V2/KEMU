@@ -51,10 +51,10 @@ jobs:
             extra_args: ""
 
     steps:
-      - name: Checkout MAME Source Code
+      - name: Checkout Libretro MAME Source Code
         uses: actions/checkout@v4
         with:
-          repository: 'mamedev/mame'
+          repository: 'libretro/mame'
           submodules: false
           fetch-depth: 1 # Shallow clone to save disk space and bandwidth
 
