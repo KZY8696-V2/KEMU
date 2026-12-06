@@ -98,6 +98,7 @@ jobs:
             SOURCES=src/mame/vtech/socrates.cpp \
             REGENIE=1 \
             NOWERROR=1 \
+            CPPFLAGS="-std=c++17 -Wno-error" \
             platform=${{ matrix.target.platform }}
 
       - name: Compile Kemu Libretro Core (Windows)
@@ -109,6 +110,7 @@ jobs:
             SOURCES=src/mame/vtech/socrates.cpp \
             REGENIE=1 \
             NOWERROR=1 \
+            CPPFLAGS="-std=c++17 -Wno-error" \
             platform=${{ matrix.target.platform }}
 
       - name: Rename and Package Kemu Core
