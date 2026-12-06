@@ -1,0 +1,92 @@
+name: Build Kemu (VTech Socrates) Core
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Raspberry Pi 3B+ (32-bit Linux / Recalbox / RetroPie)
+          - platform: rpi3-armv7-32bit
+            os: ubuntu-latest
+            container: arm32v7/debian:bullseye
+            ext: so
+            make_args: "PTR64=0 NO_USE_XAUDIO=1"
+
+          # Raspberry Pi 3B+ / 4 / 5 (64-bit Linux ARM64)
+          - platform: rpi-arm64-64bit
+            os: ubuntu-latest
+            container: arm64v8/debian:bullseye
+            ext: so
+            make_args: "PTR64=1"
+
+          # Windows (64-bit)
+          - platform: windows-x64
+            os: windows-latest
+            ext: dll
+            make_args: "PTR64=1"
+
+          # Linux PC (64-bit)
+          - platform: linux-x64
+            os: ubuntu-latest
+            ext: so
+            make_args: "PTR64=1"
+
+          # Android (ARM64 - Modern Telefon/Tabletler)
+          - platform: android-arm64
+            os: ubuntu-latest
+            ext: so
+            make_args: "platform=android-arm64"
+
+    steps:
+      - name: Install Dependencies (Linux / ARM Containers)
+        if: runner.os == 'Linux'
+        run: |
+          apt-get update
+          apt-get install -y git curl build-essential python3 libasound2-dev libgl1-mesa-dev libx11-dev libxext-dev libxinerama-dev libxi-dev libxrandr-dev libxcursor-dev libxfixes-dev libfontconfig1-dev
+
+      - name: Checkout Libretro MAME (Shallow)
+        run: |
+          git clone --depth 1 https://github.com
+
+      - name: Build Kemu Libretro Core
+        working-directory: mame
+        run: |
+          make -f Makefile.libretro -j$(nproc) TARGET=kemu SUBTARGET=socrates SOURCES=src/mame/vtech/socrates.cpp REGENIE=1 ${{ matrix.make_args }}
+
+      - name: Package Core, Info and GPLv3 License
+        shell: bash
+        run: |
+          mkdir -p dist
+          find mame -maxdepth 2 -name "*_libretro.${{ matrix.ext }}" -exec cp {} dist/kemu_libretro.${{ matrix.ext }} \;
+          curl -sL https://gnu.org -o dist/LICENSE
+          cat << 'EOF' > dist/kemu_libretro.info
+          display_name = "VTech - Socrates (Kemu)"
+          authors = "Kemu"
+          supported_extensions = "bin|rom|zip|7z"
+          corename = "Kemu"
+          manufacturer = "VTech"
+          categories = "Emulator"
+          systemname = "Socrates"
+          systemid = "vtech_socrates"
+          database = "VTech - Socrates"
+          license = "GPLv3"
+          permissions = ""
+          display_version = "1.0"
+          supports_no_game = "true"
+          firmware_count = 1
+          firmware0_desc = "socrates.zip (VTech Socrates BIOS)"
+          firmware0_path = "mame/roms/socrates.zip"
+          firmware0_opt = "false"
+          EOF
+
+      - name: Upload Kemu Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kemu_libretro-${{ matrix.platform }}
+          path: dist/*
