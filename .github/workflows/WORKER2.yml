@@ -7,6 +7,7 @@ jobs:
   build:
     name: ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
     strategy:
       fail-fast: false
       matrix:
@@ -28,27 +29,35 @@ jobs:
           # Windows (64-bit)
           - platform: windows-x64
             os: windows-latest
+            container: null
             ext: dll
             make_args: "PTR64=1"
 
           # Linux PC (64-bit)
           - platform: linux-x64
             os: ubuntu-latest
+            container: null
             ext: so
             make_args: "PTR64=1"
 
           # Android (ARM64 - Modern Telefon/Tabletler)
           - platform: android-arm64
             os: ubuntu-latest
+            container: null
             ext: so
             make_args: "platform=android-arm64"
 
     steps:
+      - name: Setup QEMU for ARM Containers
+        if: matrix.container != null
+        uses: docker/setup-qemu-action@v3
+
       - name: Install Dependencies (Linux / ARM Containers)
         if: runner.os == 'Linux'
         run: |
-          apt-get update
-          apt-get install -y git curl build-essential python3 libasound2-dev libgl1-mesa-dev libx11-dev libxext-dev libxinerama-dev libxi-dev libxrandr-dev libxcursor-dev libxfixes-dev libfontconfig1-dev
+          if command -v sudo >/dev/null 2>&1; then SUDO="sudo"; else SUDO=""; fi
+          $SUDO apt-get update
+          $SUDO apt-get install -y git curl build-essential python3 libasound2-dev libgl1-mesa-dev libx11-dev libxext-dev libxinerama-dev libxi-dev libxrandr-dev libxcursor-dev libxfixes-dev libfontconfig1-dev
 
       - name: Checkout Libretro MAME (Shallow)
         run: |
@@ -56,6 +65,8 @@ jobs:
 
       - name: Build Kemu Libretro Core
         working-directory: mame
+        env:
+          NDK_ROOT: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: |
           make -f Makefile.libretro -j$(nproc) TARGET=kemu SUBTARGET=socrates SOURCES=src/mame/vtech/socrates.cpp REGENIE=1 ${{ matrix.make_args }}
 
