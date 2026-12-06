@@ -8,6 +8,9 @@ jobs:
     name: ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
@@ -52,6 +55,19 @@ jobs:
         if: matrix.container != null
         uses: docker/setup-qemu-action@v3
 
+      - name: Setup MSYS2 for Windows
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            git
+            curl
+            make
+            python3
+            mingw-w64-x86_64-gcc
+
       - name: Install Dependencies (Linux / ARM Containers)
         if: runner.os == 'Linux'
         run: |
@@ -69,15 +85,20 @@ jobs:
       - name: Build Kemu Libretro Core
         working-directory: mame
         env:
-          NDK_ROOT: ${{ env.ANDROID_NDK_LATEST_HOME }}
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: |
           make -f Makefile.libretro -j$(nproc) TARGET=mame SUBTARGET=socrates SOURCES=src/mame/vtech/socrates.cpp REGENIE=1 ${{ matrix.make_args }}
 
       - name: Package Core, Info and GPLv3 License
-        shell: bash
         run: |
           mkdir -p dist
-          find mame -maxdepth 2 -name "*_libretro.${{ matrix.ext }}" -exec cp {} dist/kemu_libretro.${{ matrix.ext }} \;
+          CORE_FILE=$(find mame -type f -name "*libretro*.${{ matrix.ext }}" | head -n 1)
+          if [ -z "$CORE_FILE" ]; then
+            echo "HATA: Cekirdek dosyasi bulunamadi!"
+            exit 1
+          fi
+          echo "Bulunan cekirdek: $CORE_FILE"
+          cp "$CORE_FILE" "dist/kemu_libretro.${{ matrix.ext }}"
           curl -sL https://gnu.org -o dist/LICENSE
           cat << 'EOF' > dist/kemu_libretro.info
           display_name = "VTech - Socrates (Kemu)"
