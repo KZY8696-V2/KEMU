@@ -71,7 +71,7 @@ jobs:
         env:
           NDK_ROOT: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: |
-          make -f Makefile.libretro -j$(nproc) TARGET=kemu SUBTARGET=socrates SOURCES=src/mame/vtech/socrates.cpp REGENIE=1 ${{ matrix.make_args }}
+          make -f Makefile.libretro -j$(nproc) TARGET=mame SUBTARGET=socrates SOURCES=src/mame/vtech/socrates.cpp REGENIE=1 ${{ matrix.make_args }}
 
       - name: Package Core, Info and GPLv3 License
         shell: bash
