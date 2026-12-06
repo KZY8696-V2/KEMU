@@ -83,6 +83,14 @@ jobs:
             make
             git
 
+      # Fix C++17 string_view find issue in emuopts.h for Android/Clang
+      - name: Patch emuopts.h for NDK Compatibility
+        shell: bash
+        run: |
+          if [ -f "src/emu/emuopts.h" ]; then
+            sed -i 's/m_image_options.find(device_name)/m_image_options.find(std::string(device_name))/g' src/emu/emuopts.h || true
+          fi
+
       - name: Compile Kemu Libretro Core (Unix/Android/macOS)
         if: runner.os != 'Windows'
         shell: bash
