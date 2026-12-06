@@ -41,14 +41,14 @@ jobs:
             os: ubuntu-latest
             platform: android-arm64
             ext: so
-            extra_args: "ARCH=arm64"
+            extra_args: ""
 
           # Android (32-bit ARM - Older devices)
           - name: Android armeabi-v7a
             os: ubuntu-latest
             platform: android-arm
             ext: so
-            extra_args: "ARCH=arm"
+            extra_args: ""
 
     steps:
       - name: Checkout MAME Source Code
