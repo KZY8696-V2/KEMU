@@ -5,7 +5,7 @@ on:
     branches: [ main, master ]
   pull_request:
     branches: [ main, master ]
-  workflow_dispatch: # Allows manual trigger from the Actions tab
+  workflow_dispatch:
 
 jobs:
   build:
@@ -15,40 +15,30 @@ jobs:
       fail-fast: false
       matrix:
         target:
-          # Linux (x86_64)
           - name: Linux x64
             os: ubuntu-latest
             platform: unix
             ext: so
-            extra_args: ""
 
-          # Windows (x86_64 - MSYS2/MinGW environment)
           - name: Windows x64
             os: windows-latest
             platform: win64
             ext: dll
-            extra_args: ""
 
-          # macOS (Universal / Apple Silicon & Intel)
           - name: macOS
             os: macos-latest
             platform: osx
             ext: dylib
-            extra_args: ""
 
-          # Android (64-bit ARM - Modern phones/tablets)
           - name: Android arm64-v8a
             os: ubuntu-latest
             platform: android-arm64
             ext: so
-            extra_args: ""
 
-          # Android (32-bit ARM - Older devices)
           - name: Android armeabi-v7a
             os: ubuntu-latest
             platform: android-arm
             ext: so
-            extra_args: ""
 
     steps:
       - name: Checkout Libretro MAME Source Code
@@ -56,21 +46,19 @@ jobs:
         with:
           repository: 'libretro/mame'
           submodules: false
-          fetch-depth: 1 # Shallow clone to save disk space and bandwidth
+          fetch-depth: 1
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.10'
 
-      # Install Linux Dependencies
       - name: Install Linux Dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential libsdl2-dev libsdl2-ttf-dev git pkg-config libxi-dev
+          sudo apt-get install -y build-essential libsdl2-dev libsdl2-ttf-dev git pkg-config libxi-dev libgl1-mesa-dev
 
-      # Setup Android NDK for Android targets
       - name: Setup Android NDK
         if: startsWith(matrix.target.platform, 'android')
         uses: nttld/setup-ndk@v1
@@ -78,13 +66,11 @@ jobs:
         with:
           ndk-version: r25c
 
-      # Install macOS Dependencies
       - name: Install macOS Dependencies
         if: runner.os == 'macOS'
         run: |
           brew install sdl2
 
-      # Setup MSYS2 MinGW64 for Windows Compilation
       - name: Setup MSYS2 (Windows)
         if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
@@ -97,7 +83,6 @@ jobs:
             make
             git
 
-      # Compile for Unix / Linux / macOS / Android using bash
       - name: Compile Kemu Libretro Core (Unix/Android/macOS)
         if: runner.os != 'Windows'
         shell: bash
@@ -108,28 +93,23 @@ jobs:
             export PATH="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
           fi
 
-          make -j$(nproc 2>/dev/null || sysctl -n hw.ncpu) \
+          make -f Makefile.libretro -j2 \
             SUBTARGET=socrates \
             SOURCES=src/mame/vtech/socrates.cpp \
             REGENIE=1 \
-            OSD=retro \
-            RETRO=1 \
-            platform=${{ matrix.target.platform }} \
-            ${{ matrix.target.extra_args }}
+            NOWERROR=1 \
+            platform=${{ matrix.target.platform }}
 
-      # Compile for Windows using MSYS2 shell
       - name: Compile Kemu Libretro Core (Windows)
         if: runner.os == 'Windows'
         shell: msys2 {0}
         run: |
-          make -j$(nproc) \
+          make -f Makefile.libretro -j2 \
             SUBTARGET=socrates \
             SOURCES=src/mame/vtech/socrates.cpp \
             REGENIE=1 \
-            OSD=retro \
-            RETRO=1 \
-            platform=${{ matrix.target.platform }} \
-            ${{ matrix.target.extra_args }}
+            NOWERROR=1 \
+            platform=${{ matrix.target.platform }}
 
       - name: Rename and Package Kemu Core
         shell: bash
