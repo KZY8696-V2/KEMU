@@ -20,6 +20,7 @@ jobs:
             os: ubuntu-latest
             platform: unix
             ext: so
+            shell: bash
             extra_args: ""
 
           # Windows (x86_64 - MSYS2/MinGW environment)
@@ -27,6 +28,7 @@ jobs:
             os: windows-latest
             platform: win64
             ext: dll
+            shell: msys2 {0}
             extra_args: ""
 
           # macOS (Universal / Apple Silicon & Intel)
@@ -34,6 +36,7 @@ jobs:
             os: macos-latest
             platform: osx
             ext: dylib
+            shell: bash
             extra_args: ""
 
           # Android (64-bit ARM - Modern phones/tablets)
@@ -41,6 +44,7 @@ jobs:
             os: ubuntu-latest
             platform: android-arm64
             ext: so
+            shell: bash
             extra_args: "ARCH=arm64"
 
           # Android (32-bit ARM - Older devices)
@@ -48,6 +52,7 @@ jobs:
             os: ubuntu-latest
             platform: android-arm
             ext: so
+            shell: bash
             extra_args: "ARCH=arm"
 
     steps:
@@ -63,7 +68,7 @@ jobs:
         with:
           python-version: '3.10'
 
-      # Install Linux & Android Cross-Compile Dependencies
+      # Install Linux Dependencies
       - name: Install Linux Dependencies
         if: runner.os == 'Linux'
         run: |
@@ -98,7 +103,7 @@ jobs:
             git
 
       - name: Compile Kemu Libretro Core
-        shell: ${{ runner.os == 'Windows' && 'msys2 {0}' || 'bash' }}
+        shell: ${{ matrix.target.shell }}
         env:
           ANDROID_NDK_ROOT: ${{ steps.setup-ndk.outputs.ndk-path }}
         run: |
