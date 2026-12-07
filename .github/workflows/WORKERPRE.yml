@@ -1,0 +1,137 @@
+name: Build Kemu (VTech Socrates) Core
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Raspberry Pi 3B+ (32-bit Linux / Recalbox / RetroPie)
+          - platform: rpi3-armv7-32bit
+            os: ubuntu-latest
+            arch: armv7
+            ext: so
+            make_args: "PTR64=0 NO_USE_XAUDIO=1"
+
+          # Raspberry Pi 3B+ / 4 / 5 (64-bit Linux ARM64 - Native Runner)
+          - platform: rpi-arm64-64bit
+            os: ubuntu-24.04-arm
+            arch: native
+            ext: so
+            make_args: "PTR64=1"
+
+          # Windows (64-bit)
+          - platform: windows-x64
+            os: windows-latest
+            arch: native
+            ext: dll
+            make_args: "PTR64=1"
+
+          # Linux PC (64-bit)
+          - platform: linux-x64
+            os: ubuntu-latest
+            arch: native
+            ext: so
+            make_args: "PTR64=1"
+
+          # Android (ARM64 - Modern Telefon/Tabletler)
+          - platform: android-arm64
+            os: ubuntu-latest
+            arch: native
+            ext: so
+            make_args: "platform=android-arm64"
+
+    steps:
+      - name: Setup MSYS2 for Windows
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            git
+            curl
+            make
+            python3
+            mingw-w64-x86_64-gcc
+
+      - name: Install Dependencies (Native Linux)
+        if: runner.os == 'Linux' && matrix.arch == 'native'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git curl build-essential python3 libasound2-dev libgl1-mesa-dev libx11-dev libxext-dev libxinerama-dev libxi-dev libxrandr-dev libxcursor-dev libxfixes-dev libfontconfig1-dev
+
+      - name: Checkout Libretro MAME
+        uses: actions/checkout@v4
+        with:
+          repository: libretro/mame
+          fetch-depth: 1
+          path: mame
+
+      - name: Build Kemu Libretro Core (Native)
+        if: matrix.arch == 'native'
+        working-directory: mame
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+          ANDROID_NDK_ROOT: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: |
+          make -f Makefile.libretro -j$(nproc) TARGET=mame SUBTARGET=socrates SOURCES=src/mame/vtech/socrates.cpp REGENIE=1 ${{ matrix.make_args }}
+
+      - name: Build Kemu Libretro Core (ARMv7 Container)
+        if: matrix.arch == 'armv7'
+        uses: uraimo/run-on-arch-action@v2
+        with:
+          arch: armv7
+          distro: bullseye
+          githubToken: ${{ github.token }}
+          install: |
+            apt-get update
+            apt-get install -y git curl build-essential python3 libasound2-dev libgl1-mesa-dev libx11-dev libxext-dev libxinerama-dev libxi-dev libxrandr-dev libxcursor-dev libxfixes-dev libfontconfig1-dev
+          run: |
+            cd mame
+            make -f Makefile.libretro -j$(nproc) TARGET=mame SUBTARGET=socrates SOURCES=src/mame/vtech/socrates.cpp REGENIE=1 ${{ matrix.make_args }}
+
+      - name: Package Core, Info and GPLv3 License
+        run: |
+          mkdir -p dist
+          CORE_FILE=$(find mame -type f -name "*libretro*.${{ matrix.ext }}" | head -n 1)
+          if [ -z "$CORE_FILE" ]; then
+            echo "HATA: Cekirdek dosyasi bulunamadi!"
+            exit 1
+          fi
+          echo "Bulunan cekirdek: $CORE_FILE"
+          cp "$CORE_FILE" "dist/kemu_libretro.${{ matrix.ext }}"
+          curl -sL https://gnu.org -o dist/LICENSE
+          cat << 'EOF' > dist/kemu_libretro.info
+          display_name = "VTech - Socrates (Kemu)"
+          authors = "Kemu"
+          supported_extensions = "bin|rom|zip|7z"
+          corename = "Kemu"
+          manufacturer = "VTech"
+          categories = "Emulator"
+          systemname = "Socrates"
+          systemid = "vtech_socrates"
+          database = "VTech - Socrates"
+          license = "GPLv3"
+          permissions = ""
+          display_version = "1.0"
+          supports_no_game = "true"
+          firmware_count = 1
+          firmware0_desc = "socrates.zip (VTech Socrates BIOS)"
+          firmware0_path = "mame/roms/socrates.zip"
+          firmware0_opt = "false"
+          EOF
+
+      - name: Upload Kemu Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kemu_libretro-${{ matrix.platform }}
+          path: dist/*
